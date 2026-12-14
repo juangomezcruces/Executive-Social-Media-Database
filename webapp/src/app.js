@@ -372,7 +372,7 @@ function renderTable(rows) {
       <td class="when">${fmtDate(r.created_at)}</td>
       <td class="text">${r.is_reply ? '<span class="tag">reply</span> ' : ''}${
         r.is_deleted ? '<span class="tag tag--warn">deleted</span> ' : ''
-      }${escapeHtml(r.text)}</td>
+      }${escapeHtml(previewText(r.text))}</td>
       <td class="num">${num.format(r.retweet_count)}</td>
       <td class="num">${num.format(r.reply_count)}</td>
       <td class="num">${num.format(r.like_count)}</td>
@@ -420,6 +420,20 @@ function renderPager({ count, exact }, shown) {
       : `Anonymous browsing stops here, at ${num.format(maxOffset + PAGE_SIZE)} rows. `
         + 'A free API key raises the ceiling and unlocks the full tables.';
   }
+}
+
+/**
+ * The table shows only the first TEXT_PREVIEW_CHARS characters of a post,
+ * with or without a key; see #text-note in index.html for why. The API already
+ * truncates anonymous rows, so this matters only when a key is set. Counts
+ * code points, so an emoji is never cut in half.
+ */
+const TEXT_PREVIEW_CHARS = 5;
+function previewText(text) {
+  const chars = Array.from(String(text ?? ''));
+  return chars.length <= TEXT_PREVIEW_CHARS
+    ? chars.join('')
+    : `${chars.slice(0, TEXT_PREVIEW_CHARS).join('')}…`;
 }
 
 function escapeHtml(value) {

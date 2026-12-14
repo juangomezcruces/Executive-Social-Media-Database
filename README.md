@@ -7,7 +7,7 @@ Three ways in, all reading the same versioned dataset:
 
 | | |
 | --- | --- |
-| **Browse & query** | <https://juangomezcruces.github.io/Executive-Social-Media-Database/> — filter by any combination of leaders and countries, sort by any column, chart, no install, no key. Replies are excluded unless you ask for them |
+| **Browse & query** | <https://juangomezcruces.github.io/Executive-Social-Media-Database/> — filter by any combination of leaders and countries, sort by any column, chart, no install, no key. Replies are excluded unless you ask for them. Post text is shown as a five-character preview ([why](#api-keys)) |
 | **Python** | `pip install "git+https://github.com/juangomezcruces/Executive-Social-Media-Database.git#subdirectory=python-package"` |
 | **R** | `remotes::install_github("juangomezcruces/Executive-Social-Media-Database", subdir = "r-package")` |
 
@@ -235,8 +235,12 @@ and any key it holds, at a server of their choosing.
 ## API keys
 
 Browsing the site and calling the API without a key works and is capped at
-**100 rows a request**. That is enough to search the corpus, read it, chart it
-and check whether it answers your question. It is not enough to copy it.
+**100 rows a request**, and each post's text is cut to its **first five
+characters**. That is enough to search the corpus, chart it and check whether it
+answers your question. It is not enough to copy it. The text is cut because X's
+developer terms do not allow post text collected through its API to be made
+publicly available; search still runs over the full text. The site shows the
+same five-character preview to everyone, key or not.
 
 A key lifts the cap and unlocks the complete tables — 498,605 rows of Parquet
 or CSV in one download. Keys are **free for research use**. To get one, open an
