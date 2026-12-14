@@ -423,17 +423,34 @@ function renderPager({ count, exact }, shown) {
 }
 
 /**
- * The table shows only the first TEXT_PREVIEW_CHARS characters of a post,
- * with or without a key; see #text-note in index.html for why. The API already
- * truncates anonymous rows, so this matters only when a key is set. Counts
- * code points, so an emoji is never cut in half.
+ * The table shows only the first TEXT_PREVIEW_WORDS words of a post, with or
+ * without a key; see #text-note in index.html for why. The API already cuts
+ * anonymous rows, so this matters only when a key is set. Words are found with
+ * Intl.Segmenter, not by splitting on spaces, so Japanese posts are cut too.
  */
-const TEXT_PREVIEW_CHARS = 5;
+const TEXT_PREVIEW_WORDS = 5;
+const WORD_SEGMENTER = typeof Intl !== 'undefined' && Intl.Segmenter
+  ? new Intl.Segmenter(undefined, { granularity: 'word' })
+  : null;
 function previewText(text) {
-  const chars = Array.from(String(text ?? ''));
-  return chars.length <= TEXT_PREVIEW_CHARS
-    ? chars.join('')
-    : `${chars.slice(0, TEXT_PREVIEW_CHARS).join('')}…`;
+  if (text == null) return text;
+  const full = String(text);
+  if (!WORD_SEGMENTER) {
+    const words = full.trim().split(/\s+/);
+    return words.length <= TEXT_PREVIEW_WORDS
+      ? full
+      : `${words.slice(0, TEXT_PREVIEW_WORDS).join(' ')}…`;
+  }
+  let kept = '';
+  let words = 0;
+  for (const { segment, isWordLike } of WORD_SEGMENTER.segment(full)) {
+    if (isWordLike) {
+      if (words === TEXT_PREVIEW_WORDS) return `${kept.trimEnd()}…`;
+      words += 1;
+    }
+    kept += segment;
+  }
+  return full;
 }
 
 function escapeHtml(value) {

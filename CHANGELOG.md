@@ -13,9 +13,10 @@ release the API serves is still v2.0.0.
 
 ### Changed
 
-- **Five-character text preview.** `GET /v1/tweets` without a key now returns
-  only the first five characters of each post, followed by `…`, and says so in
-  a new `text_truncated` field. X's developer terms do not allow post text
+- **Five-word text preview.** `GET /v1/tweets` without a key now returns
+  only the first five words of each post, followed by `…`, and says so in a
+  new `text_preview_words` field. Words are counted with `Intl.Segmenter`, so
+  Japanese posts, which have no spaces, are cut too. X's developer terms do not allow post text
   collected through its API to be made publicly available, and this endpoint is
   public. Search (`q=`) still matches against the full text. Key holders,
   the SQL console and the full-table downloads are unchanged.
