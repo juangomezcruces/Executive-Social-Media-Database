@@ -372,7 +372,7 @@ function renderTable(rows) {
       <td class="when">${fmtDate(r.created_at)}</td>
       <td class="text">${r.is_reply ? '<span class="tag">reply</span> ' : ''}${
         r.is_deleted ? '<span class="tag tag--warn">deleted</span> ' : ''
-      }${escapeHtml(r.text)}</td>
+      }${escapeHtml(previewText(r.text))}</td>
       <td class="num">${num.format(r.retweet_count)}</td>
       <td class="num">${num.format(r.reply_count)}</td>
       <td class="num">${num.format(r.like_count)}</td>
@@ -420,6 +420,37 @@ function renderPager({ count, exact }, shown) {
       : `Anonymous browsing stops here, at ${num.format(maxOffset + PAGE_SIZE)} rows. `
         + 'A free API key raises the ceiling and unlocks the full tables.';
   }
+}
+
+/**
+ * The table shows only the first TEXT_PREVIEW_WORDS words of a post, with or
+ * without a key; see #text-note in index.html for why. The API already cuts
+ * anonymous rows, so this matters only when a key is set. Words are found with
+ * Intl.Segmenter, not by splitting on spaces, so Japanese posts are cut too.
+ */
+const TEXT_PREVIEW_WORDS = 5;
+const WORD_SEGMENTER = typeof Intl !== 'undefined' && Intl.Segmenter
+  ? new Intl.Segmenter(undefined, { granularity: 'word' })
+  : null;
+function previewText(text) {
+  if (text == null) return text;
+  const full = String(text);
+  if (!WORD_SEGMENTER) {
+    const words = full.trim().split(/\s+/);
+    return words.length <= TEXT_PREVIEW_WORDS
+      ? full
+      : `${words.slice(0, TEXT_PREVIEW_WORDS).join(' ')}…`;
+  }
+  let kept = '';
+  let words = 0;
+  for (const { segment, isWordLike } of WORD_SEGMENTER.segment(full)) {
+    if (isWordLike) {
+      if (words === TEXT_PREVIEW_WORDS) return `${kept.trimEnd()}…`;
+      words += 1;
+    }
+    kept += segment;
+  }
+  return full;
 }
 
 function escapeHtml(value) {

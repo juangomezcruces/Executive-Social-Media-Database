@@ -24,6 +24,10 @@ const MAX_ROWS = 100;          // hard ceiling for anonymous row-level access
 const MAX_SQL_ROWS = 1000;     // key holders, via the SQL endpoint
 const COUNT_CEILING = 10000;   // stop counting past this; report "10000+"
 const MAX_EXPANSION_TERMS = 24; // ceiling on an OR-ed search, original included
+// Anonymous rows carry only the first few words of each post. X's
+// developer terms do not allow hydrated post text to be made publicly
+// available, and this endpoint is public. Key holders get the full text.
+const TEXT_PREVIEW_WORDS = 5;
 // Bumped when the prompt or the reply's shape changes, and mixed into the cache
 // key so a rewritten prompt does not keep serving answers from the old one.
 const EXPAND_VERSION = 3;
@@ -239,15 +243,53 @@ async function getTweets(db, params, authed) {
   }
 
   const { results } = await db.prepare(sql).bind(...binds).all();
+  const rows = authed ? results : results.map((row) => ({ ...row, text: previewText(row.text) }));
   return json({
-    rows: results,
-    count: results.length,
+    rows,
+    count: rows.length,
     limit,
     offset,
     capped: requested > ceiling ? ceiling : null,
+    text_preview_words: authed ? undefined : TEXT_PREVIEW_WORDS,
     bulk: authed ? undefined :
-      'Anonymous access is capped at 100 rows per request. Full tables are available with a free API key — see the repository README.',
-  }, 200, { 'Cache-Control': 'public, max-age=300' });
+      `Anonymous access is capped at 100 rows per request and shows only the first ${TEXT_PREVIEW_WORDS} words of each post, because X's developer terms do not allow post text to be published openly. Full tables are available with a free API key — see the repository README.`,
+  }, 200, {
+    'Cache-Control': 'public, max-age=300',
+    // The same URL now returns different text with and without a key, so a
+    // shared cache must never hand one caller's response to the other.
+    Vary: 'Authorization',
+  });
+}
+
+/**
+ * The first TEXT_PREVIEW_WORDS words of a post, then an ellipsis. Words are
+ * found with Intl.Segmenter rather than by splitting on spaces, because
+ * Japanese has no spaces: a space split would return a whole Japanese post as
+ * one "word". Punctuation, emoji and spaces between the words are kept but not
+ * counted. Without Intl.Segmenter it falls back to splitting on whitespace.
+ */
+const WORD_SEGMENTER = typeof Intl !== 'undefined' && Intl.Segmenter
+  ? new Intl.Segmenter(undefined, { granularity: 'word' })
+  : null;
+function previewText(text) {
+  if (text == null) return text;
+  const full = String(text);
+  if (!WORD_SEGMENTER) {
+    const words = full.trim().split(/\s+/);
+    return words.length <= TEXT_PREVIEW_WORDS
+      ? full
+      : `${words.slice(0, TEXT_PREVIEW_WORDS).join(' ')}…`;
+  }
+  let kept = '';
+  let words = 0;
+  for (const { segment, isWordLike } of WORD_SEGMENTER.segment(full)) {
+    if (isWordLike) {
+      if (words === TEXT_PREVIEW_WORDS) return `${kept.trimEnd()}…`;
+      words += 1;
+    }
+    kept += segment;
+  }
+  return full;
 }
 
 /**
@@ -664,7 +706,7 @@ export default {
           anonymous_row_cap: MAX_ROWS,
           endpoints: {
             'GET /v1/leaders': 'every leader (62 rows)',
-            'GET /v1/tweets': `filtered tweets, max ${MAX_ROWS} rows anonymously`,
+            'GET /v1/tweets': `filtered tweets, max ${MAX_ROWS} rows and the first ${TEXT_PREVIEW_WORDS} words of each post anonymously`,
             'GET /v1/count': `matching row count, capped at ${COUNT_CEILING}`,
             'GET /v1/expand': 'suggest related search terms, translated into the languages you name',
             'GET /v1/summary': 'precomputed totals',
